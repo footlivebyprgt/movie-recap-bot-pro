@@ -41,10 +41,16 @@ def extract_youtube_id(url):
 
 def get_youtube_transcript(video_id):
     try:
+        # standard call for youtube-transcript-api
         transcript_list = YouTubeTranscriptApi.get_transcript(video_id, languages=['en', 'my'])
         return " ".join([t['text'] for t in transcript_list])
     except Exception as e:
-        return f"Error getting transcript: {str(e)}"
+        # Fallback to try without language restriction if specific languages fail
+        try:
+            transcript_list = YouTubeTranscriptApi.get_transcript(video_id)
+            return " ".join([t['text'] for t in transcript_list])
+        except Exception as e2:
+            return f"Error getting transcript: {str(e2)}"
 
 # --- Backend Functions ---
 def get_ai_script(content, is_video=True):
