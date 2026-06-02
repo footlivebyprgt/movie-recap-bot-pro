@@ -105,11 +105,22 @@ async def generate_voice(text, voice_name, output_path):
     except Exception as e:
         st.error(f"Voice Error: {str(e)} Kesha"); return False
 
-def render_video(v_path, a_path, l_path, l_pos, out_path):
+def render_video(v_path, a_path, l_path, l_pos, out_path, speed=1.0, auto_sync=False):
     try:
         video = VideoFileClip(v_path)
         audio = AudioFileClip(a_path)
-        if audio.duration > video.duration: audio = audio.subclip(0, video.duration)
+        
+        # Apply manual speed
+        if speed != 1.0:
+            audio = audio.fx(vfx.speedx, speed)
+            
+        # Apply auto-sync if audio is longer than video
+        if auto_sync and audio.duration > video.duration:
+            sync_speed = audio.duration / video.duration
+            audio = audio.fx(vfx.speedx, sync_speed)
+        elif audio.duration > video.duration:
+            audio = audio.subclip(0, video.duration)
+            
         final = video.set_audio(audio)
         if l_path and os.path.exists(l_path):
             logo = ImageClip(l_path).set_duration(video.duration).resize(height=video.h/10).margin(20, opacity=0)
@@ -174,6 +185,10 @@ col1, col2 = st.columns(2)
 with col1:
     v_choice = st.radio("အသံရွေးပါ", ["Male (Thiha)", "Female (Nilar)"])
     v_name = "my-MM-ThihaNeural" if "Male" in v_choice else "my-MM-NilarNeural"
+    
+    a_speed = st.slider("Audio Speed (အသံအမြန်နှုန်း)", 0.8, 1.5, 1.1, 0.1)
+    a_sync = st.checkbox("Auto-sync Audio to Video Duration", value=True)
+    
     if st.button("Generate AI Voice"):
         if final_script:
             with st.spinner("အသံသွင်းနေသည်..."):
@@ -207,7 +222,7 @@ if st.button("🚀 Generate & Download Final Video"):
         else:
             out_v = os.path.join(TEMP_DIR, f"fin_{sid}.mp4")
             with st.spinner("ဗီဒီယို Render လုပ်နေသည်..."):
-                if render_video(st.session_state.v_path, st.session_state.a_path, st.session_state.get('l_path'), l_pos, out_v):
+                if render_video(st.session_state.v_path, st.session_state.a_path, st.session_state.get('l_path'), l_pos, out_v, speed=a_speed, auto_sync=a_sync):
                     st.success("Rendering ပြီးပါပြီ!")
                     with open(out_v, "rb") as f:
                         st.download_button("⬇️ Download Final Video", f, "final_recap.mp4", "video/mp4")
