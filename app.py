@@ -126,9 +126,9 @@ cleanup_old_files()
 sid = get_session_id()
 
 st.subheader("📂 1. Input Source")
-input_mode = st.radio("Source ရွေးချယ်ပါ", ["YouTube Link (Recommended)", "Upload Video File"])
+input_mode = st.radio("Source ရွေးချယ်ပါ", ["YouTube Link (Fast)", "Manual Transcript (Paste)", "Upload Video File"])
 
-if input_mode == "YouTube Link (Recommended)":
+if input_mode == "YouTube Link (Fast)":
     yt_url = st.text_input("YouTube URL ထည့်ပါ")
     if yt_url:
         vid = extract_youtube_id(yt_url)
@@ -139,8 +139,20 @@ if input_mode == "YouTube Link (Recommended)":
                     if "Error" not in transcript:
                         script = get_ai_script(transcript, is_video=False)
                         st.session_state.script = script
-                    else: st.error(transcript)
+                    else: 
+                        st.error(transcript)
+                        st.info("💡 YouTube က IP ပိတ်ထားတာဖြစ်နိုင်ပါတယ်။ 'Manual Transcript (Paste)' mode ကို သုံးပြီး စာသားကို ကူးထည့်ပေးပါ။")
         else: st.error("Invalid YouTube URL")
+
+elif input_mode == "Manual Transcript (Paste)":
+    st.info("💡 YouTube Transcript ကို https://youtubetotranscript.com/ ကဲ့သို့ site များမှ ကူးယူပြီး အောက်တွင် ထည့်ပေးပါ။")
+    raw_transcript = st.text_area("Transcript စာသားများကို ဒီမှာ Paste လုပ်ပါ:", height=200)
+    if st.button("Generate Script from Paste"):
+        if raw_transcript:
+            with st.spinner("ဇာတ်ညွှန်းရေးနေသည်..."):
+                script = get_ai_script(raw_transcript, is_video=False)
+                st.session_state.script = script
+        else: st.warning("စာသား အရင်ထည့်ပါ။")
 else:
     v_file = st.file_uploader("ဗီဒီယိုဖိုင်တင်ပါ", type=['mp4', 'webm'])
     if v_file:
