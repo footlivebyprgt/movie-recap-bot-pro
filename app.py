@@ -70,7 +70,9 @@ def get_ai_script(content, is_video=True):
         return ""
     
     genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-    model = genai.GenerativeModel('gemini-1.5-flash')
+    # Try using the most stable model name
+    model_name = 'gemini-1.5-flash-latest'
+    model = genai.GenerativeModel(model_name)
     
     prompt = "Write a detailed, dramatic Burmese movie recap script (Storyteller style). Output ONLY the narration text in Burmese."
     
