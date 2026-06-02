@@ -8,7 +8,7 @@ import time
 import shutil
 import uuid
 import re
-from moviepy.editor import VideoFileClip, AudioFileClip, ImageClip, CompositeVideoClip
+from moviepy.editor import VideoFileClip, AudioFileClip, ImageClip, CompositeVideoClip, vfx
 from youtube_transcript_api import YouTubeTranscriptApi
 
 # --- Constants & Configuration ---
