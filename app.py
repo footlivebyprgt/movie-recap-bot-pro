@@ -53,7 +53,7 @@ async def get_detailed_script(video_path):
         with open(video_path, "rb") as f:
             prompt = "Analyze this video and write a detailed, dramatic Burmese movie recap script (Storyteller style). Include actions and emotions. Output ONLY the narration text in Burmese."
             response = client.models.generate_content(
-                model="gemini-2.0-flash", # Using a more stable flash model name
+                model="gemini-1.5-flash", # Using a high-quota stable model
                 contents=[prompt, genai.types.Part.from_bytes(data=f.read(), mime_type=mime_type)]
             )
         return response.text
