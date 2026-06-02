@@ -1,5 +1,5 @@
 import streamlit as st
-from google import genai
+import google.generativeai as genai
 import asyncio
 import edge_tts
 import os
@@ -47,30 +47,33 @@ def get_youtube_transcript(video_id):
         return f"Error getting transcript: {str(e)}"
 
 # --- Backend Functions ---
-async def get_ai_script(content, is_video=True):
+def get_ai_script(content, is_video=True):
     if "GEMINI_API_KEY" not in st.secrets:
         st.error("GEMINI_API_KEY missing!")
         return ""
     
-    client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
-    model_id = "gemini-1.5-flash" # Standard stable ID
+    genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
+    model = genai.GenerativeModel('gemini-1.5-flash')
     
     prompt = "Write a detailed, dramatic Burmese movie recap script (Storyteller style). Output ONLY the narration text in Burmese."
     
     try:
         if is_video:
-            mime_type = "video/mp4" if content.endswith(".mp4") else "video/webm"
-            with open(content, "rb") as f:
-                response = client.models.generate_content(
-                    model=model_id,
-                    contents=[prompt, genai.types.Part.from_bytes(data=f.read(), mime_type=mime_type)]
-                )
+            # For google-generativeai, we need to upload the file first or use parts
+            # But for simplicity and quota, using transcript is better. 
+            # If video is used, we use the newer generativeai upload method:
+            video_file = genai.upload_file(path=content)
+            # Wait for processing
+            while video_file.state.name == "PROCESSING":
+                time.sleep(2)
+                video_file = genai.get_file(video_file.name)
+            
+            response = model.generate_content([prompt, video_file])
+            return response.text
         else:
-            # content is transcript text
             full_prompt = f"{prompt}\n\nBased on this transcript:\n{content}"
-            response = client.models.generate_content(model=model_id, contents=full_prompt)
-        
-        return response.text
+            response = model.generate_content(full_prompt)
+            return response.text
     except Exception as e:
         st.error(f"AI Error: {str(e)}")
         return ""
@@ -81,7 +84,7 @@ async def generate_voice(text, voice_name, output_path):
         await communicate.save(output_path)
         return True
     except Exception as e:
-        st.error(f"Voice Error: {str(e)}"); return False
+        st.error(f"Voice Error: {str(e)} Kesha"); return False
 
 def render_video(v_path, a_path, l_path, l_pos, out_path):
     try:
@@ -104,18 +107,18 @@ cleanup_old_files()
 sid = get_session_id()
 
 st.subheader("📂 1. Input Source")
-input_mode = st.radio("Source ရွေးချယ်ပါ", ["YouTube Link (Fast & Accurate)", "Upload Video File"])
+input_mode = st.radio("Source ရွေးချယ်ပါ", ["YouTube Link (Recommended)", "Upload Video File"])
 
-if input_mode == "YouTube Link (Fast & Accurate)":
-    yt_url = st.text_input("YouTube URL ထည့်ပါ (ဥပမာ: https://www.youtube.com/watch?v=...)")
+if input_mode == "YouTube Link (Recommended)":
+    yt_url = st.text_input("YouTube URL ထည့်ပါ")
     if yt_url:
         vid = extract_youtube_id(yt_url)
         if vid:
-            if st.button("Get Transcript & Generate Script"):
+            if st.button("Generate Script from YouTube"):
                 with st.spinner("Transcript ဆွဲယူပြီး ဇာတ်ညွှန်းရေးနေသည်..."):
                     transcript = get_youtube_transcript(vid)
                     if "Error" not in transcript:
-                        script = asyncio.run(get_ai_script(transcript, is_video=False))
+                        script = get_ai_script(transcript, is_video=False)
                         st.session_state.script = script
                     else: st.error(transcript)
         else: st.error("Invalid YouTube URL")
@@ -127,7 +130,7 @@ else:
         st.session_state.v_path = v_path
         if st.button("Generate Script from Video"):
             with st.spinner("ဗီဒီယိုကို AI မှ ကြည့်ရှုပြီး ဇာတ်ညွှန်းရေးနေသည်..."):
-                script = asyncio.run(get_ai_script(v_path, is_video=True))
+                script = get_ai_script(v_path, is_video=True)
                 st.session_state.script = script
 
 st.divider()
@@ -167,9 +170,9 @@ with c4:
     l_pos = st.selectbox("Logo Position", ["top-right", "top-left", "bottom-right", "bottom-left"])
 
 if st.button("🚀 Generate & Download Final Video"):
-    if 'a_path' in st.session_state and ('v_path' in st.session_state or input_mode == "YouTube Link (Fast & Accurate)"):
-        if input_mode == "YouTube Link (Fast & Accurate)":
-            st.error("YouTube Link ကိုသုံးပါက Video ဖိုင်ကို အရင် Download ဆွဲထားပြီး 'Upload Video File' mode တွင် ပြန်တင်ပေးရန် လိုအပ်ပါသည်။ (Render လုပ်ရန် Video ဖိုင်လိုအပ်သောကြောင့်ဖြစ်သည်)")
+    if 'a_path' in st.session_state and ('v_path' in st.session_state or input_mode == "YouTube Link (Recommended)"):
+        if input_mode == "YouTube Link (Recommended)" and 'v_path' not in st.session_state:
+            st.error("Render လုပ်ရန် Video ဖိုင်လိုအပ်ပါသည်။ Video ဖိုင်ကို Download ဆွဲပြီး 'Upload Video File' mode တွင် ပြန်တင်ပေးပါ။")
         else:
             out_v = os.path.join(TEMP_DIR, f"fin_{sid}.mp4")
             with st.spinner("ဗီဒီယို Render လုပ်နေသည်..."):
