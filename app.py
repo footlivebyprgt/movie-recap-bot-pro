@@ -52,7 +52,14 @@ def get_youtube_transcript(video_id):
             transcript = next(iter(transcript_list))
             
         data = transcript.fetch()
-        return " ".join([t['text'] for t in data])
+        # Handle both list of dicts and list of objects
+        texts = []
+        for t in data:
+            if isinstance(t, dict):
+                texts.append(t.get('text', ''))
+            else:
+                texts.append(getattr(t, 'text', ''))
+        return " ".join(texts)
     except Exception as e:
         return f"Error getting transcript: {str(e)}"
 
